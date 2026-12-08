@@ -10,6 +10,56 @@ interface ApiOptions extends RequestInit {
   csrfToken?: string;
 }
 
+export interface Account {
+  id: number;
+  username: string;
+  display_name: string;
+  role: 'owner' | 'staff';
+  active: boolean;
+}
+
+export interface Session {
+  user: Account;
+  capabilities: ('manage_users' | 'approve_counts')[];
+  csrf_token: string;
+}
+
+export interface ProductPickerItem {
+  id: number;
+  sku: string;
+  name: string;
+  category_id: number;
+  unit: string;
+  expiry_tracked: boolean;
+  active: boolean;
+}
+
+export function apiJson(method: string, payload: object): ApiOptions {
+  return {
+    method,
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  };
+}
+
+export function productPickerPath(search = '') {
+  const filters = new URLSearchParams({ q: search.trim(), active: 'true' });
+  return `/api/v1/products?${filters}`;
+}
+
+export function listProductPicker(search = '', signal?: AbortSignal, request = apiRequest) {
+  return request<ProductPickerItem[]>(productPickerPath(search), { signal });
+}
+
+export function formErrors(error: unknown) {
+  if (!(error instanceof ApiError)) {
+    return { message: 'Could not reach the service. Try again.' };
+  }
+  const fields = Object.fromEntries(Object.entries(error.body.field_errors ?? {})
+    .map(([name, messages]) => [name.replace(/^body\./, ''), messages.join(' ')]));
+  return { message: error.message, fields };
+}
+
 export class ApiError extends Error {
   constructor(readonly status: number, readonly body: ErrorBody) {
     super(body.message);

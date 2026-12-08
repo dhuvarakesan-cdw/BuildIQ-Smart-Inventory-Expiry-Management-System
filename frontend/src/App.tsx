@@ -1,38 +1,46 @@
-import { useEffect, useId, useState, useSyncExternalStore } from 'react';
-import apiRequest from './api/client';
+import { useEffect, useState, useSyncExternalStore } from 'react';
+import apiRequest, { productPickerPath } from './api/client';
+import type { ProductPickerItem } from './api/client';
 import DataTable from './components/DataTable';
-import Dialog from './components/Dialog';
-import Feedback, { Badge, FieldError, Notice } from './components/Feedback';
+import Feedback, { Badge, Notice } from './components/Feedback';
+import SessionProvider, { useSession } from './features/access/SessionProvider';
+import SignIn from './features/access/SignIn';
+import Users from './features/access/Users';
+import Catalog from './features/catalog/Catalog';
+import Suppliers from './features/suppliers/Suppliers';
+import { useResource } from './features/WorkspaceControls';
 import Workspace, { Icon } from './layout/Workspace';
 import type { WorkspaceGroup } from './layout/Workspace';
 
-const navigation = [
-  {
-    label: 'Inventory',
-    links: [
-      { path: '/', label: 'Overview', icon: 'grid' },
-      { path: '/products', label: 'Products', icon: 'box' },
-      { path: '/batches', label: 'Stock batches', icon: 'layers' },
-    ],
-  },
-  {
-    label: 'Management',
-    links: [
-      { path: '/suppliers', label: 'Suppliers', icon: 'people' },
-      { path: '/reports', label: 'Reports', icon: 'chart' },
-    ],
-  },
-  {
-    label: 'Administration',
-    links: [{ path: '/system', label: 'System status', icon: 'pulse' }],
-  },
-] as const satisfies readonly WorkspaceGroup[];
+const staffNavigation = [{
+  label: 'Inventory',
+  links: [
+    { path: '/', label: 'Overview', icon: 'grid' },
+    { path: '/products', label: 'Product picker', icon: 'box' },
+    { path: '/batches', label: 'Stock batches', icon: 'layers' },
+  ],
+}] as const satisfies readonly WorkspaceGroup[];
 
-const previewDescriptions = new Map([
-  ['/batches', 'Dated stock and balances will appear here once stock tracking is connected.'],
-  ['/suppliers', 'Supplier records will appear here once the supplier directory is connected.'],
-  ['/reports', 'Reports will appear here once inventory reporting is connected.'],
-]);
+const ownerNavigation = [{
+  label: 'Inventory',
+  links: [
+    { path: '/', label: 'Overview', icon: 'grid' },
+    { path: '/catalog', label: 'Catalog', icon: 'box' },
+    { path: '/batches', label: 'Stock batches', icon: 'layers' },
+  ],
+}, {
+  label: 'Management',
+  links: [
+    { path: '/suppliers', label: 'Suppliers', icon: 'people' },
+    { path: '/reports', label: 'Reports', icon: 'chart' },
+  ],
+}, {
+  label: 'Administration',
+  links: [
+    { path: '/users', label: 'Users', icon: 'people' },
+    { path: '/system', label: 'System status', icon: 'pulse' },
+  ],
+}] as const satisfies readonly WorkspaceGroup[];
 
 const pathEvent = 'smart-inventory:navigate';
 
@@ -49,9 +57,16 @@ function getPath() {
   return window.location.pathname.replace(/\/+$/, '') || '/';
 }
 
-function navigate(path: string) {
+function navigate(path: string, { replace = false, returnTo }: {
+  replace?: boolean;
+  returnTo?: string;
+} = {}) {
   if (getPath() !== path) {
-    window.history.pushState(null, '', path);
+    if (replace) {
+      window.history.replaceState({ returnTo }, '', path);
+    } else {
+      window.history.pushState(null, '', path);
+    }
     window.dispatchEvent(new Event(pathEvent));
   }
 }
@@ -62,7 +77,6 @@ function ConnectionStatus() {
 
   useEffect(() => {
     const controller = new AbortController();
-
     void apiRequest<{ status: 'ok' }>('/api/health', { signal: controller.signal })
       .then((result) => {
         if (!controller.signal.aborted) {
@@ -70,11 +84,8 @@ function ConnectionStatus() {
         }
       })
       .catch(() => {
-        if (!controller.signal.aborted) {
-          setHealth('unavailable');
-        }
+        if (!controller.signal.aborted) setHealth('unavailable');
       });
-
     return () => controller.abort();
   }, [attempt]);
 
@@ -106,103 +117,127 @@ function ConnectionStatus() {
   );
 }
 
-interface InventoryRow {
-  sku: string;
-  product: string;
-  quantity: number;
-  expiry: string;
-}
+function AccountMenu() {
+  const { state, signOut } = useSession();
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState(false);
+  if (state.status !== 'signed-in') return null;
+  const { user, capabilities } = state.session;
 
-const columns = [
-  { key: 'product', label: 'Product', render: (row: InventoryRow) => row.product },
-  { key: 'sku', label: 'SKU', render: (row: InventoryRow) => row.sku },
-  { key: 'quantity', label: 'On hand', render: (row: InventoryRow) => row.quantity, numeric: true },
-  { key: 'expiry', label: 'Next expiry', render: (row: InventoryRow) => row.expiry, numeric: true },
-];
-
-function InventoryPreview() {
-  const queryId = useId();
-  const [filterOpen, setFilterOpen] = useState(false);
-  const [query, setQuery] = useState('');
-  const errorId = `${queryId}-error`;
-
-  function applyFilter(data: FormData) {
-    const search = String(data.get('query') ?? '').trim();
-    if (search.length < 2) {
-      return { fields: { query: 'Enter at least two characters.' } };
+  async function logout() {
+    if (pending) return;
+    setError(false);
+    setPending(true);
+    try {
+      await signOut();
+    } catch {
+      setError(true);
+    } finally {
+      setPending(false);
     }
-    setQuery(search);
-    return undefined;
   }
 
   return (
-    <section className="inventory-preview" aria-labelledby="inventory-preview-title">
-      <div className="section-heading">
-        <div>
-          <p className="eyebrow">Stock visibility</p>
-          <h2 id="inventory-preview-title">Inventory at a glance</h2>
-          <p className="muted">Review stock levels and upcoming expiry dates.</p>
-        </div>
-        <button className="button button--secondary" type="button"
-          onClick={() => setFilterOpen(true)}>
-          <Icon name="search" /> Filter inventory
-        </button>
-      </div>
-      {query && <div className="active-filter">
-        <span>Search: <strong>{query}</strong></span>
-        <button className="button button--secondary" type="button" onClick={() => setQuery('')}>
-          Clear filter
-        </button>
-      </div>}
-      <DataTable label="Inventory preview" columns={columns} rows={[]} rowKey={(row) => row.sku}
-        state={{
-          status: 'empty',
-          message: query ? `No results for “${query}”.` : 'No inventory has been connected yet.',
-        }} />
-      {filterOpen && (
-        <Dialog title="Filter inventory" description="Search by product name or SKU."
-          submitLabel="Apply filter" onClose={() => setFilterOpen(false)} onSubmit={applyFilter}>
-          {(fields) => (
-            <div className="form-field form-field--wide">
-              <label htmlFor={queryId}>Product name or SKU</label>
-              <input id={queryId} data-initial-focus name="query" type="text" required minLength={2}
-                defaultValue={query} aria-invalid={Boolean(fields.query)}
-                aria-describedby={fields.query ? errorId : undefined} />
-              <FieldError id={errorId} message={fields.query} />
-            </div>
-          )}
-        </Dialog>
-      )}
-    </section>
+    <div className="account-menu">
+      <span>{user.display_name}</span>
+      <Badge>{user.role === 'owner' ? 'Owner' : 'Staff'}</Badge>
+      {user.role === 'staff' && capabilities.includes('approve_counts') && <Badge>Backup approver</Badge>}
+      <button type="button" className="button button--secondary" aria-disabled={pending}
+        onClick={() => void logout()}>{pending ? 'Signing out…' : 'Sign out'}</button>
+      {error && <Notice urgent>Could not sign out. Try again.</Notice>}
+    </div>
   );
 }
 
-export default function App() {
+const pickerColumns = [
+  { key: 'name', label: 'Product', render: (row: ProductPickerItem) => row.name },
+  { key: 'sku', label: 'SKU', render: (row: ProductPickerItem) => row.sku },
+  { key: 'unit', label: 'Unit', render: (row: ProductPickerItem) => row.unit },
+  { key: 'tracking', label: 'Expiry tracking', render: (row: ProductPickerItem) => (
+    row.expiry_tracked ? 'Tracked' : 'Not tracked'
+  ) },
+];
+
+function ProductPicker() {
+  const [search, setSearch] = useState('');
+  const products = useResource<ProductPickerItem[]>(productPickerPath(search), 'Active products');
+  return (
+    <>
+      <label className="form-field">Search by name or SKU
+        <input type="search" maxLength={160} value={search}
+          onChange={(event) => setSearch(event.target.value)} />
+      </label>
+      <DataTable label="Active products" rows={products.data ?? []} columns={pickerColumns}
+        rowKey={(row) => row.id} state={products.state ?? (products.data?.length === 0 ? {
+          status: 'empty', message: 'No matching active products.',
+        } : undefined)} />
+    </>
+  );
+}
+
+function RoutedWorkspace() {
   const path = useSyncExternalStore(subscribePath, getPath);
-  const group = navigation.find((entry) => entry.links.some((link) => link.path === path));
+  const { state, retry } = useSession();
+  const signedIn = state.status === 'signed-in';
+  const owner = signedIn && state.session.user.role === 'owner';
+  const navigation = signedIn ? (owner ? ownerNavigation : staffNavigation) : [];
+
+  useEffect(() => {
+    if (state.status === 'signed-out' && path !== '/sign-in') {
+      navigate('/sign-in', { replace: true, returnTo: path });
+    } else if (signedIn && path === '/sign-in') {
+      const returnTo: unknown = window.history.state?.returnTo;
+      const groups: readonly WorkspaceGroup[] = owner ? ownerNavigation : staffNavigation;
+      const canReturn = typeof returnTo === 'string'
+        && groups.some(({ links }) => links.some((link) => link.path === returnTo));
+      navigate(canReturn ? returnTo : '/', { replace: true });
+    } else if (owner && path === '/products') {
+      navigate('/catalog', { replace: true });
+    }
+  }, [owner, path, signedIn, state.status]);
+
+  const groups: readonly WorkspaceGroup[] = navigation;
+  const group = groups.find(({ links }) => links.some((link) => link.path === path));
   const page = group?.links.find((link) => link.path === path);
-  const pageLabel = page?.label ?? 'Page not found';
-  const overview = path === '/';
-  const description = previewDescriptions.get(path);
+  const overview = signedIn && path === '/';
+  const ownerPage = ownerNavigation.some(({ links }) => links.some((link) => link.path === path));
+  let pageLabel = page?.label ?? (ownerPage ? 'Access unavailable' : 'Page not found');
+  if (!signedIn || path === '/sign-in') pageLabel = 'Sign in';
+  if (owner && path === '/products') pageLabel = 'Catalog';
 
   return (
     <Workspace navigation={navigation} path={path} pageLabel={pageLabel} onNavigate={navigate}
-      identity={<Badge>Local preview</Badge>}>
+      identity={signedIn ? <AccountMenu /> : undefined}>
       <div className="workspace-page" key={path}>
         <div className={`page-intro${overview ? ' page-intro--hero' : ''}`}>
           <div>
-            <p className="eyebrow">{overview ? 'Inventory workspace' : group?.label ?? 'Workspace'}</p>
+            <p className="eyebrow">{group?.label ?? 'Inventory workspace'}</p>
             <h1 tabIndex={-1}>{overview ? 'Smart Inventory' : pageLabel}</h1>
             {overview && <p className="page-summary">Inventory and expiry management</p>}
             {overview && <p className="muted">Keep stock and shelf life in view, in one workspace.</p>}
           </div>
           {overview && <div className="hero-mark" aria-hidden="true"><Icon name="box" /></div>}
         </div>
-        {(overview || path === '/products') && <InventoryPreview />}
-        {(overview || path === '/system') && <ConnectionStatus />}
-        {description && <div className="preview-panel"><p>{description}</p></div>}
-        {!page && <p>This page does not exist. <a href="/">Return to overview</a>.</p>}
+        {state.status === 'loading' && <Feedback state={{ status: 'loading', message: 'Checking session…' }} />}
+        {state.status === 'unavailable' && <Feedback state={{
+          status: 'error', message: 'Sign-in service unavailable. Try again.', onRetry: retry,
+        }} />}
+        {state.status === 'signed-out' && path === '/sign-in' && <SignIn />}
+        {owner && path === '/catalog' && <Catalog />}
+        {owner && path === '/suppliers' && <Suppliers />}
+        {owner && path === '/users' && <Users />}
+        {owner && (overview || path === '/system') && <ConnectionStatus />}
+        {signedIn && !owner && path === '/products' && <ProductPicker />}
+        {signedIn && path === '/batches' && <Notice>Stock batch tracking is not connected yet.</Notice>}
+        {owner && path === '/reports' && <Notice>Inventory reporting is not connected yet.</Notice>}
+        {signedIn && !page && path !== '/sign-in' && !(owner && path === '/products') && (
+          <Notice>{ownerPage ? 'This page is only available to the owner.' : 'This page does not exist.'}</Notice>
+        )}
       </div>
     </Workspace>
   );
+}
+
+export default function App() {
+  return <SessionProvider><RoutedWorkspace /></SessionProvider>;
 }
