@@ -1,0 +1,35 @@
+:root {
+  font-family: system-ui, sans-serif;
+  line-height: 1.5;
+  color: #18322a;
+  background: #f3f7f4;
+}
+
+body {
+  margin: 0;
+}
+
+main {
+  box-sizing: border-box;
+  max-width: 44rem;
+  margin: clamp(1rem, 8vw, 5rem) auto;
+  padding: clamp(1rem, 5vw, 3rem);
+}
+
+h1 {
+  margin: 0;
+  font-size: clamp(2rem, 6vw, 3.5rem);
+  line-height: 1.1;
+}
+
+.eyebrow {
+  color: #335e4c;
+  font-weight: 650;
+}
+
+[role='status'] {
+  margin-top: 2rem;
+  padding: 0.75rem 1rem;
+  background: #e4eee7;
+  border-radius: 0.5rem;
+}
