@@ -160,10 +160,11 @@ until the owner signs the actual evidence, including both RPO and RTO.
    digest, release, environment, schema heads, SQLite integrity and FKs before
    publishing. Preserve damaged or incompatible volumes for investigation;
    never remove them to reuse a project volume in place.
-3. With the edge and API stopped, use **FEAT-001's restore hook** to invalidate
-   all restored access and renewal sessions. Record the approved hook command in
-   release evidence when FEAT-001 lands. Keep the edge stopped if the hook is
-   missing or fails; waiting out access tokens does not revoke renewal sessions.
+3. Keep the edge and API stopped until `ops.restore` succeeds. It removes all
+   restored session rows before publishing the database; the restarted API also
+   generates a new JWT signing key. Verify that pre-restore cookies cannot access
+   or renew a session. If restore or either check fails, keep normal ingress
+   closed.
 4. Before starting the API and edge, restrict TCP 443 at the upstream network
    firewall (before Docker port forwarding). Allow only the recovery operator's
    dedicated source address. Deny all other IPv4 and IPv6 sources and keep any

@@ -1,0 +1,236 @@
+{
+  "users": {
+    "owner-morgan": { "id": 1, "username": "morgan", "display_name": "Morgan", "role": "owner", "active": true },
+    "staff-casey": { "id": 2, "username": "casey", "display_name": "Casey", "role": "staff", "active": true },
+    "staff-riley": { "id": 3, "username": "riley", "display_name": "Riley", "role": "staff", "active": true },
+    "disabled-dana": { "id": 4, "username": "dana", "display_name": "Dana", "role": "staff", "active": false }
+  },
+  "loginInputs": {
+    "morgan-login": { "username": "morgan", "password": "fixture-only-morgan" },
+    "casey-login": { "username": "casey", "password": "fixture-only-casey" },
+    "riley-login": { "username": "riley", "password": "fixture-only-riley" },
+    "dana-login": { "username": "dana", "password": "fixture-only-dana" },
+    "casey-invalid-login": { "username": "casey", "password": "fixture-invalid-attempt" },
+    "unknown-invalid-login": { "username": "unregistered", "password": "fixture-invalid-attempt" }
+  },
+  "accountUpdates": {
+    "enable-dana-before-sign-in": { "user_id": 4, "input": { "active": true } },
+    "disable-dana-before-renewal": { "user_id": 4, "input": { "active": false } }
+  },
+  "roleStates": {
+    "casey-replaces-morgan-as-owner": {
+      "accounts": [{ "user_id": 1, "role": "staff" }, { "user_id": 2, "role": "owner" }],
+      "expected_renewed_role": "staff",
+      "expected_renewed_capabilities": []
+    }
+  },
+  "backupDesignations": {
+    "riley-is-backup": { "user_id": 3 },
+    "no-backup-designated": { "user_id": null },
+    "casey-is-backup": { "user_id": 2 }
+  },
+  "categories": {
+    "pantry-category": { "id": 101, "name": "Pantry" },
+    "tea-category": { "id": 102, "name": "Tea" }
+  },
+  "categoryInputs": {
+    "new-loose-tea-category": { "name": "Loose Tea" },
+    "renamed-tea-category": { "name": "Tea Blends" }
+  },
+  "products": {
+    "earl-grey-product": {
+      "id": 201,
+      "sku": "TEA-101",
+      "name": "Earl Grey Tea",
+      "category_id": 102,
+      "description": "Black tea with bergamot",
+      "unit": "box",
+      "min_stock": "4",
+      "purchase_price": "3.10",
+      "selling_price": "5.50",
+      "expiry_tracked": true,
+      "active": true,
+      "preferred_supplier_id": 301
+    },
+    "oat-crackers-product": {
+      "id": 202,
+      "sku": "PAN-101",
+      "name": "Oat Crackers",
+      "category_id": 101,
+      "description": "Undated inventory item",
+      "unit": "pack",
+      "min_stock": "3",
+      "purchase_price": "1.25",
+      "selling_price": "2.50",
+      "expiry_tracked": false,
+      "active": true,
+      "preferred_supplier_id": 302
+    }
+  },
+  "productInputs": {
+    "new-breakfast-tea": {
+      "category": "new-loose-tea-category",
+      "input": {
+        "sku": "TEA-102",
+        "name": "Breakfast Tea",
+        "unit": "box",
+        "min_stock": "3",
+        "purchase_price": "2.90",
+        "selling_price": "5.00",
+        "expiry_tracked": true
+      }
+    },
+    "renamed-breakfast-tea": { "name": "Morning Tea" },
+    "deactivate-earl-grey": { "active": false },
+    "duplicate-earl-grey-sku": {
+      "sku": "TEA-101",
+      "name": "Breakfast Tea",
+      "category_id": 102,
+      "unit": "box",
+      "min_stock": "3",
+      "purchase_price": "2.90",
+      "selling_price": "5.00",
+      "expiry_tracked": true
+    },
+    "unprivileged-product-create": {
+      "sku": "PAN-102",
+      "name": "Wheat Crackers",
+      "category_id": 101,
+      "unit": "pack",
+      "min_stock": "3",
+      "purchase_price": "1.30",
+      "selling_price": "2.60",
+      "expiry_tracked": false
+    }
+  },
+  "suppliers": {
+    "north-market-supplier": { "id": 301, "name": "North Market Supply", "contact": "Sam at dispatch", "address": "12 Market Lane" },
+    "riverside-supplier": { "id": 302, "name": "Riverside Wholesale", "contact": "Lee at dispatch", "address": "8 Riverside Way" }
+  },
+  "supplierInputs": {
+    "north-market-updated-details": { "contact": "Taylor at dispatch", "address": "40 Market Lane" }
+  },
+  "receipts": {
+    "north-market-tea-receipt": {
+      "supplier_id": 301,
+      "product_id": 201,
+      "posted_by_user_id": 1,
+      "expiry_date": "2027-03-01",
+      "purchase": {
+        "sku": "TEA-101", "batch": "EARL-NOV", "quantity": "12", "unit_cost": "3.10",
+        "posted_at": "2026-11-02T09:00:00Z", "reference": "North Market November tea delivery"
+      }
+    },
+    "riverside-crackers-receipt": {
+      "supplier_id": 302,
+      "product_id": 202,
+      "posted_by_user_id": 1,
+      "expiry_date": null,
+      "purchase": {
+        "sku": "PAN-101", "batch": null, "quantity": "10", "unit_cost": "1.25",
+        "posted_at": "2026-11-02T10:00:00Z", "reference": "Riverside November cracker delivery"
+      }
+    }
+  },
+  "movements": {
+    "north-market-receipt-movement": {
+      "type": "receipt", "sku": "TEA-101", "batch": "EARL-NOV", "quantity": "12",
+      "supplier_id": 301, "unit_cost": "3.10", "posted_at": "2026-11-02T09:00:00Z",
+      "source_receipt": "north-market-tea-receipt"
+    }
+  },
+  "countInputs": {
+    "casey-crackers-count": { "sku": "PAN-101", "batch": null, "observed_quantity": "9" }
+  },
+  "counts": {
+    "pending-earl-grey-count": {
+      "sku": "TEA-101", "batch": "EARL-NOV", "recorded_quantity": "12", "observed_quantity": "11",
+      "submitted_by_user_id": 2, "submitted_at": "2026-11-03T11:45:00Z", "status": "pending"
+    },
+    "pending-crackers-count": {
+      "sku": "PAN-101", "batch": null, "recorded_quantity": "10", "observed_quantity": "9",
+      "submitted_by_user_id": 2, "submitted_at": "2026-11-03T11:46:00Z", "status": "pending"
+    }
+  },
+  "authSettings": {
+    "controlled-session-settings": {
+      "renewal_seconds": 3600, "login_window_seconds": 60, "login_per_username": 2,
+      "login_total": 20, "minimum_password_length": 15
+    }
+  },
+  "clocks": {
+    "count-decision-clock": {
+      "issued_at": "2026-11-03T12:00:00Z",
+      "first_decision_at": "2026-11-03T12:01:00Z",
+      "revoked_at": "2026-11-03T12:02:00Z",
+      "second_decision_at": "2026-11-03T12:03:00Z"
+    },
+    "access-expiry-clock": {
+      "issued_at": "2026-11-03T12:00:00Z",
+      "last_valid_at": "2026-11-03T12:04:59Z",
+      "expires_at": "2026-11-03T12:05:00Z"
+    },
+    "renewal-clock": {
+      "issued_at": "2026-11-03T12:00:00Z",
+      "account_changed_at": "2026-11-03T12:01:00Z",
+      "renew_at": "2026-11-03T12:06:00Z",
+      "renewal_expires_at": "2026-11-03T13:00:00Z"
+    },
+    "login-throttle-clock": {
+      "failed_attempts_at": ["2026-11-03T12:00:00Z", "2026-11-03T12:00:10Z"],
+      "throttled_attempt_at": "2026-11-03T12:00:20Z",
+      "rate_clock_failed_attempts_seconds": [0, 10],
+      "rate_clock_throttled_attempt_seconds": 20
+    }
+  },
+  "expectedDenials": {
+    "duplicate-sku-error": { "status": 409, "code": "duplicate_sku", "field": "sku" },
+    "anonymous-management-denial": { "status": 401, "protected_data_returned": false, "state_changed": false },
+    "staff-management-denial": { "status": 403, "protected_data_returned": false, "state_changed": false },
+    "backup-management-denial": { "status": 403, "protected_data_returned": false, "state_changed": false },
+    "staff-count-decision-denial": { "status": 403, "count_status": "pending", "stock_adjusted": false },
+    "revoked-backup-decision-denial": { "status": 403, "count_status": "pending", "stock_adjusted": false },
+    "missing-csrf-denial": { "status": 403, "state_changed": false },
+    "expired-access-denial": { "status": 401 },
+    "disabled-renewal-denial": { "status": 401, "session_cookies_issued": false },
+    "renewed-staff-user-list-denial": { "status": 403, "protected_data_returned": false },
+    "failed-sign-in-denial": { "status": 401, "same_message_for_known_and_unknown": true, "session_cookies_issued": false },
+    "throttled-sign-in-denial": { "status": 429, "same_message_for_known_and_unknown": true, "session_cookies_issued": false }
+  },
+  "scenarios": {
+    "FAC-001": [
+      "owner-morgan", "morgan-login", "pantry-category", "tea-category", "oat-crackers-product",
+      "earl-grey-product", "north-market-supplier", "riverside-supplier", "new-loose-tea-category",
+      "renamed-tea-category", "new-breakfast-tea", "renamed-breakfast-tea", "deactivate-earl-grey",
+      "north-market-tea-receipt", "north-market-receipt-movement", "duplicate-earl-grey-sku", "duplicate-sku-error"
+    ],
+    "FAC-002": [
+      "owner-morgan", "morgan-login", "tea-category", "pantry-category", "earl-grey-product",
+      "oat-crackers-product", "north-market-supplier", "riverside-supplier", "north-market-tea-receipt",
+      "riverside-crackers-receipt", "north-market-updated-details"
+    ],
+    "FAC-003": [
+      "owner-morgan", "morgan-login", "staff-casey", "casey-login", "staff-riley", "riley-login",
+      "riley-is-backup", "no-backup-designated", "casey-is-backup", "tea-category", "pantry-category",
+      "earl-grey-product", "oat-crackers-product", "north-market-supplier", "riverside-supplier",
+      "north-market-tea-receipt", "riverside-crackers-receipt", "unprivileged-product-create",
+      "renamed-tea-category", "north-market-updated-details", "casey-crackers-count",
+      "pending-earl-grey-count", "pending-crackers-count", "count-decision-clock",
+      "anonymous-management-denial", "staff-management-denial", "backup-management-denial",
+      "staff-count-decision-denial", "revoked-backup-decision-denial"
+    ],
+    "FAC-004": [
+      "owner-morgan", "morgan-login", "staff-casey", "staff-riley", "disabled-dana", "dana-login",
+      "enable-dana-before-sign-in", "disable-dana-before-renewal", "riley-is-backup",
+      "casey-replaces-morgan-as-owner", "controlled-session-settings", "new-loose-tea-category",
+      "access-expiry-clock", "renewal-clock", "login-throttle-clock", "casey-invalid-login",
+      "unknown-invalid-login", "missing-csrf-denial", "expired-access-denial", "disabled-renewal-denial",
+      "renewed-staff-user-list-denial", "failed-sign-in-denial", "throttled-sign-in-denial"
+    ],
+    "FAC-005": [
+      "owner-morgan", "morgan-login", "staff-casey", "casey-login", "staff-riley", "riley-login",
+      "riley-is-backup", "casey-is-backup", "tea-category", "earl-grey-product", "north-market-supplier",
+      "duplicate-earl-grey-sku", "duplicate-sku-error"
+    ]
+  }
+}
