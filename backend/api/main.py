@@ -13,8 +13,10 @@ from pydantic import BaseModel
 from starlette.concurrency import run_in_threadpool
 
 from api.auth import router as auth_router
+from api.catalog import router as catalog_router
 from api.errors import ErrorBody, handle_unexpected, install_error_handlers
 from api.ops import freshness_router
+from api.suppliers import router as suppliers_router
 from api.users import router as users_router
 from db.config import Settings
 from db.migrate import migrate
@@ -66,6 +68,8 @@ def create_app(settings: Settings) -> FastAPI:
     application.include_router(router)
     application.include_router(freshness_router(settings.database_path))
     application.include_router(auth_router)
+    application.include_router(catalog_router)
+    application.include_router(suppliers_router)
     application.include_router(users_router)
     application.state.auth_allow_http_origin = (
         settings.environment == "development"
@@ -98,9 +102,7 @@ def create_app(settings: Settings) -> FastAPI:
             event, request_id, status, (perf_counter() - started) * 1000,
         )
         response.headers["X-Request-ID"] = request_id
-        if request.url.path.startswith((
-            "/api/v1/auth/", "/api/v1/users/",
-        )) or request.url.path == "/api/v1/users":
+        if request.url.path.startswith("/api/v1/"):
             response.headers["Cache-Control"] = "no-store"
         return response
 
