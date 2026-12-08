@@ -7,6 +7,16 @@ from pydantic import BaseModel, JsonValue
 from starlette.exceptions import HTTPException
 
 from db.connection import DatabaseBusyError
+from domain.auth import (
+    AuthenticationDenied,
+    LoginThrottled,
+    PermissionDenied,
+)
+from domain.users import (
+    AccountConflict,
+    PasswordPolicyError,
+    StaffNotFound,
+)
 
 
 class ErrorBody(BaseModel):
@@ -35,6 +45,7 @@ _ERROR_MESSAGES = {
     405: ("method_not_allowed", "Method not allowed."),
     409: ("conflict", "The request conflicts with current state."),
     422: ("invalid_input", "Check the request fields and try again."),
+    429: ("rate_limited", "Too many sign-in attempts. Try again later."),
     503: ("temporarily_unavailable", "Temporarily unavailable. Try again."),
 }
 
@@ -113,3 +124,27 @@ def install_error_handlers(app: FastAPI) -> None:
         return _respond(503, headers={"Retry-After": "1"})
 
     app.add_exception_handler(Exception, handle_unexpected)
+
+    identity_errors = {
+        AuthenticationDenied: 401,
+        PermissionDenied: 403,
+        StaffNotFound: 404,
+        AccountConflict: 409,
+        PasswordPolicyError: 422,
+        LoginThrottled: 429,
+    }
+
+    async def handle_identity(
+        _request: Request, error: Exception,
+    ) -> JSONResponse:
+        if isinstance(error, PasswordPolicyError):
+            return _respond(422, ErrorBody(
+                code="invalid_input", message="Password length is invalid.",
+                field_errors={
+                    "body.password": ["Password length is invalid."],
+                },
+            ))
+        return _respond(identity_errors[type(error)])
+
+    for error_type in identity_errors:
+        app.add_exception_handler(error_type, handle_identity)

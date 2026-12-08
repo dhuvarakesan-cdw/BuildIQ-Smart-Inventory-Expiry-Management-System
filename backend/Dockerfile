@@ -10,6 +10,7 @@ WORKDIR /app
 COPY backend/pyproject.toml ./
 COPY backend/api ./api
 COPY backend/db ./db
+COPY backend/domain ./domain
 COPY backend/ops ./ops
 RUN pip install --no-cache-dir .
 USER 10001:10001

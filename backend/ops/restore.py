@@ -85,6 +85,12 @@ def restore(
         )) as connection:
             if inspect_snapshot(connection) != manifest.schema_revisions:
                 raise BackupError("Snapshot schema revision mismatch.")
+        with closing(sqlite3.connect(restored)) as connection:
+            mode = connection.execute("PRAGMA journal_mode = DELETE")
+            if mode.fetchone()[0] != "delete":
+                raise BackupError("Cannot prepare offline session cleanup.")
+            with connection:
+                connection.execute("DELETE FROM identity_session")
         os.link(restored, database)
         directory_fd = os.open(database.parent, os.O_DIRECTORY)
         try:
