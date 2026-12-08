@@ -8,9 +8,10 @@ from typing import Self
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field, model_validator
 
-from api.auth import Auth
+from api.auth import Auth, CurrentUser
 from api.catalog import CatalogInput, CatalogOwner, Nonblank, RecordId
 from db.connection import read_snapshot, write_transaction
+from domain.costs import decimal_string
 
 router = APIRouter(prefix="/api/v1/suppliers", tags=["Suppliers"])
 
@@ -40,11 +41,16 @@ class SupplierEdit(CatalogInput):
         return self
 
 
-class SupplierView(BaseModel):
-    """Expose the owner's supplier contact record."""
+class SupplierOption(BaseModel):
+    """Expose only the data needed to select a receipt supplier."""
 
     id: int
     name: str
+
+
+class SupplierView(SupplierOption):
+    """Expose the owner's supplier contact record."""
+
     contact: str
     address: str
 
@@ -78,6 +84,18 @@ def list_suppliers(_owner: CatalogOwner, auth: Auth) -> list[SupplierView]:
             "ORDER BY name COLLATE NOCASE, id",
         )
         return [SupplierView.model_validate(dict(row)) for row in rows]
+
+
+@router.get("/options", response_model=list[SupplierOption])
+def list_supplier_options(
+    _current: CurrentUser, auth: Auth,
+) -> list[SupplierOption]:
+    """Allow staff to choose a supplier without seeing private details."""
+    with read_snapshot(auth.database) as conn:
+        rows = conn.execute(
+            "SELECT id, name FROM supplier ORDER BY name COLLATE NOCASE, id",
+        )
+        return [SupplierOption.model_validate(dict(row)) for row in rows]
 
 
 @router.post("", status_code=201, response_model=SupplierView)
@@ -117,7 +135,22 @@ def patch_supplier(
 def list_purchases(
     id: RecordId, _owner: CatalogOwner, auth: Auth,
 ) -> list[SupplierPurchase]:
-    """Return no purchases until FEAT-003 can query posted receipts."""
+    """Return posted receipts linked directly to this supplier."""
     with read_snapshot(auth.database) as conn:
         _supplier(conn, id)
-        return []
+        rows = conn.execute(
+            """SELECT product.sku, scope.normalized_batch_code AS batch,
+                      movement.quantity_delta, movement.unit_cost,
+                      movement.posted_at,
+                      COALESCE(movement.source_ref, movement.id) AS reference
+               FROM stock_movement AS movement
+               JOIN stock_scope AS scope ON scope.id = movement.scope_id
+               JOIN product ON product.id = scope.product_id
+               WHERE movement.supplier_id = ? AND movement.type = 'receipt'
+               ORDER BY movement.posted_at DESC, movement.sequence DESC""",
+            (id,),
+        )
+        return [SupplierPurchase.model_validate(dict(row) | {
+            "quantity": decimal_string(row["quantity_delta"]),
+            "unit_cost": decimal_string(row["unit_cost"]),
+        }) for row in rows]

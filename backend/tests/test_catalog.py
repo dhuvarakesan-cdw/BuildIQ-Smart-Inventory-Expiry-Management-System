@@ -137,7 +137,8 @@ async def test_catalog_edits_preserve_identity(
     ), 200)
     saved = await catalog.owner.get(product_url)
     _status(saved, 200)
-    if saved.json() != product | edits or (
+    expected = product | edits | {"category_name": "Pantry"}
+    if saved.json() != expected or (
         product["purchase_price"], product["selling_price"],
     ) != (
         "12.345", "18.2534567890123456",
