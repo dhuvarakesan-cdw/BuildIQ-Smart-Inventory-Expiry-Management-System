@@ -1,0 +1,241 @@
+{
+  "users": {
+    "owner-morgan": { "id": 1, "username": "morgan", "display_name": "Morgan", "role": "owner", "active": true },
+    "staff-casey": { "id": 2, "username": "casey", "display_name": "Casey", "role": "staff", "active": true },
+    "staff-riley": { "id": 3, "username": "riley", "display_name": "Riley", "role": "staff", "active": true }
+  },
+  "loginInputs": {
+    "morgan-login": { "username": "morgan", "password": "fixture-only-morgan" },
+    "casey-login": { "username": "casey", "password": "fixture-only-casey" },
+    "riley-login": { "username": "riley", "password": "fixture-only-riley" }
+  },
+  "backupDesignations": {
+    "riley-is-backup": { "user_id": 3 },
+    "backup-revoked": { "user_id": null }
+  },
+  "categories": {
+    "dairy-category": { "id": 101, "name": "Dairy" },
+    "pantry-category": { "id": 102, "name": "Pantry" }
+  },
+  "suppliers": {
+    "north-market-supplier": { "id": 301, "name": "North Market Supply", "contact": "Market dispatch" },
+    "riverside-supplier": { "id": 302, "name": "Riverside Wholesale", "contact": "Riverside dispatch" }
+  },
+  "products": {
+    "whole-milk": {
+      "id": 201, "sku": "DAI-201", "name": "Whole Milk", "category_id": 101, "unit": "carton",
+      "min_stock": "2", "purchase_price": "2.30", "selling_price": "3.60", "expiry_tracked": true,
+      "active": true, "preferred_supplier_id": 301
+    },
+    "long-grain-rice": {
+      "id": 202, "sku": "PAN-202", "name": "Long Grain Rice", "category_id": 102, "unit": "bag",
+      "min_stock": "2", "purchase_price": "1.25", "selling_price": "2.50", "expiry_tracked": false,
+      "active": true, "preferred_supplier_id": 302
+    }
+  },
+  "clocks": {
+    "older-delivery-time": { "now": "2026-12-04T09:00:00Z" },
+    "newer-delivery-time": { "now": "2026-12-06T09:00:00Z" },
+    "policy-verification-time": { "now": "2026-12-08T11:45:00Z" },
+    "posting-time": { "now": "2026-12-08T12:00:00Z" },
+    "decision-time": { "now": "2026-12-08T12:15:00Z" },
+    "follow-up-time": { "now": "2026-12-08T12:30:00Z" },
+    "new-york-printed-date-start": { "now": "2026-12-10T05:00:00Z" }
+  },
+  "storePolicies": {
+    "unverified-end-policy": { "revision": 2, "zone": "America/New_York", "cutoff": "end", "verified": false },
+    "verified-end-policy": {
+      "revision": 2, "zone": "America/New_York", "cutoff": "end", "verified": true,
+      "verified_by": 1, "verified_at": "2026-12-08T11:45:00Z"
+    },
+    "end-policy-verified-after-block": {
+      "revision": 2, "zone": "America/New_York", "cutoff": "end", "verified": true,
+      "verified_by": 1, "verified_at": "2026-12-08T12:30:00Z"
+    },
+    "verified-start-policy": {
+      "revision": 3, "zone": "America/New_York", "cutoff": "start", "verified": true,
+      "verified_by": 1, "verified_at": "2026-12-08T11:45:00Z"
+    }
+  },
+  "inventorySetups": {
+    "baseline-inventory": {
+      "receipts_in_posting_order": ["receive-early-milk", "receive-late-milk", "receive-expired-milk", "receive-older-rice", "receive-newer-rice"],
+      "batch_ids": { "MILK-EARLY": 1, "MILK-LATE": 2, "MILK-EXPIRED": 3 },
+      "default_policy": "verified-end-policy",
+      "default_clock": "posting-time"
+    }
+  },
+  "movementInputs": {
+    "receive-early-milk": {
+      "actor_id": 2, "clock": "older-delivery-time",
+      "input": { "request_id": "receive-early-milk", "type": "receipt", "product_id": 201, "quantity": "5", "batch_code": "MILK-EARLY", "expiry_date": "2026-12-10", "supplier_id": 301, "unit_cost": "2.20" }
+    },
+    "receive-late-milk": {
+      "actor_id": 2, "clock": "older-delivery-time",
+      "input": { "request_id": "receive-late-milk", "type": "receipt", "product_id": 201, "quantity": "8", "batch_code": "MILK-LATE", "expiry_date": "2026-12-15", "supplier_id": 301, "unit_cost": "2.35" }
+    },
+    "receive-expired-milk": {
+      "actor_id": 2, "clock": "older-delivery-time",
+      "input": { "request_id": "receive-expired-milk", "type": "receipt", "product_id": 201, "quantity": "3", "batch_code": "MILK-EXPIRED", "expiry_date": "2026-12-07", "supplier_id": 301, "unit_cost": "2.10" }
+    },
+    "receive-older-rice": {
+      "actor_id": 2, "clock": "older-delivery-time",
+      "input": { "request_id": "receive-older-rice", "type": "receipt", "product_id": 202, "batch_id": null, "quantity": "4", "supplier_id": 302, "unit_cost": "1.10" }
+    },
+    "receive-newer-rice": {
+      "actor_id": 2, "clock": "newer-delivery-time",
+      "input": { "request_id": "receive-newer-rice", "type": "receipt", "product_id": 202, "batch_id": null, "quantity": "6", "supplier_id": 302, "unit_cost": "1.40" }
+    },
+    "receive-new-milk": {
+      "actor_id": 2,
+      "input": { "request_id": "receive-new-milk", "type": "receipt", "product_id": 201, "quantity": "6", "batch_code": "MILK-NEW", "expiry_date": "2026-12-20", "supplier_id": 301, "unit_cost": "2.40" }
+    },
+    "receive-milk-without-expiry": {
+      "actor_id": 2,
+      "input": { "request_id": "missing-expiry-milk", "type": "receipt", "product_id": 201, "quantity": "6", "batch_code": "MILK-NO-DATE", "supplier_id": 301, "unit_cost": "2.40" }
+    },
+    "receive-milk-changed-key-payload": {
+      "actor_id": 2, "clock": "follow-up-time",
+      "input": { "request_id": "receive-new-milk", "type": "receipt", "product_id": 201, "quantity": "7", "batch_code": "MILK-NEW", "expiry_date": "2026-12-20", "supplier_id": 301, "unit_cost": "2.40" }
+    },
+    "replenish-early-milk": {
+      "actor_id": 2,
+      "input": { "request_id": "replenish-early-milk", "type": "receipt", "product_id": 201, "quantity": "2", "batch_code": "MILK-EARLY", "expiry_date": "2026-12-10", "supplier_id": 301, "unit_cost": "2.20" }
+    },
+    "replenish-late-milk": {
+      "actor_id": 2,
+      "input": { "request_id": "replenish-late-milk", "type": "receipt", "product_id": 201, "quantity": "2", "batch_code": "MILK-LATE", "expiry_date": "2026-12-15", "supplier_id": 301, "unit_cost": "2.35" }
+    },
+    "damage-early-milk": {
+      "actor_id": 2, "input": { "request_id": "damage-early-milk", "type": "damage", "product_id": 201, "batch_id": 1, "quantity": "2" }
+    },
+    "damage-late-milk": {
+      "actor_id": 2, "input": { "request_id": "damage-late-milk", "type": "damage", "product_id": 201, "batch_id": 2, "quantity": "2" }
+    },
+    "waste-expired-milk": {
+      "actor_id": 2, "input": { "request_id": "waste-expired-milk", "type": "waste", "product_id": 201, "batch_id": 3, "quantity": "1" }
+    },
+    "oversized-damage": {
+      "actor_id": 2, "input": { "request_id": "oversized-damage", "type": "damage", "product_id": 201, "batch_id": 1, "quantity": "6" }
+    },
+    "competing-removal-first": {
+      "actor_id": 2, "input": { "request_id": "competing-removal-first", "type": "damage", "product_id": 201, "batch_id": 1, "quantity": "4" }
+    },
+    "competing-removal-second": {
+      "actor_id": 2, "input": { "request_id": "competing-removal-second", "type": "other_removal", "product_id": 201, "batch_id": 1, "quantity": "4" }
+    },
+    "sell-early-milk": {
+      "actor_id": 2, "input": { "request_id": "sell-early-milk", "type": "sale", "product_id": 201, "batch_id": 1, "quantity": "2" }
+    },
+    "sell-late-milk": {
+      "actor_id": 2, "input": { "request_id": "sell-late-milk", "type": "sale", "product_id": 201, "batch_id": 2, "quantity": "2" }
+    },
+    "sell-short-milk": {
+      "actor_id": 2, "input": { "request_id": "sell-short-milk", "type": "sale", "product_id": 201, "batch_id": 1, "quantity": "6" }
+    },
+    "sell-expired-milk": {
+      "actor_id": 2, "input": { "request_id": "sell-expired-milk", "type": "sale", "product_id": 201, "batch_id": 3, "quantity": "1" }
+    },
+    "sell-undated-rice": {
+      "actor_id": 2, "input": { "request_id": "sell-undated-rice", "type": "sale", "product_id": 202, "batch_id": null, "quantity": "5" }
+    }
+  },
+  "openingCommands": {
+    "opening-early-milk": {
+      "actor_id": 2, "request_id": "opening-early-milk", "type": "opening",
+      "scope": { "product_id": 201, "batch_id": 1 }, "quantity_delta": "2"
+    },
+    "opening-late-milk": {
+      "actor_id": 2, "request_id": "opening-late-milk", "type": "opening",
+      "scope": { "product_id": 201, "batch_id": 2 }, "quantity_delta": "2"
+    }
+  },
+  "countInputs": {
+    "count-early-three": {
+      "actor_id": 2, "input": { "request_id": "count-early-three", "product_id": 201, "batch_id": 1, "observed_quantity": "3" }
+    },
+    "count-early-five": {
+      "actor_id": 2, "input": { "request_id": "count-early-five", "product_id": 201, "batch_id": 1, "observed_quantity": "5" }
+    },
+    "count-early-race": {
+      "actor_id": 2, "input": { "request_id": "count-early-race", "product_id": 201, "batch_id": 1, "observed_quantity": "2" }
+    }
+  },
+  "countStates": {
+    "pending-short-count": {
+      "submission": "count-early-three",
+      "resource": { "product_id": 201, "batch_id": 1, "actor_id": 2, "recorded_quantity": "5", "observed_quantity": "3", "variance": "-2", "submitted_at": "2026-12-08T12:00:00Z", "status": "pending" }
+    },
+    "pending-matching-count": {
+      "submission": "count-early-five",
+      "resource": { "product_id": 201, "batch_id": 1, "actor_id": 2, "recorded_quantity": "5", "observed_quantity": "5", "variance": "0", "submitted_at": "2026-12-08T12:00:00Z", "status": "pending" }
+    }
+  },
+  "decisionInputs": {
+    "owner-approve-short": { "actor_id": 1, "count": "pending-short-count", "clock": "decision-time", "input": { "request_id": "owner-approve-short", "decision": "approve" } },
+    "owner-approve-short-again": { "actor_id": 1, "count": "pending-short-count", "clock": "follow-up-time", "input": { "request_id": "owner-approve-short-again", "decision": "approve" } },
+    "backup-approve-short": { "actor_id": 3, "count": "pending-short-count", "clock": "decision-time", "input": { "request_id": "backup-approve-short", "decision": "approve" } },
+    "backup-approve-short-again": { "actor_id": 3, "count": "pending-short-count", "clock": "follow-up-time", "input": { "request_id": "backup-approve-short-again", "decision": "approve" } },
+    "owner-approve-matching": { "actor_id": 1, "count": "pending-matching-count", "clock": "decision-time", "input": { "request_id": "owner-approve-matching", "decision": "approve" } },
+    "backup-reject-short": { "actor_id": 3, "count": "pending-short-count", "clock": "decision-time", "input": { "request_id": "backup-reject-short", "decision": "reject" } },
+    "staff-approve-short": { "actor_id": 2, "count": "pending-short-count", "input": { "request_id": "staff-approve-short", "decision": "approve" } },
+    "revoked-backup-approve-short": { "actor_id": 3, "count": "pending-short-count", "input": { "request_id": "revoked-backup-approve-short", "decision": "approve" } }
+  },
+  "concurrentCommands": {
+    "overlapping-removals": { "first_writer": "competing-removal-first", "competing_writer": "competing-removal-second" },
+    "sale-commits-before-count": { "first_writer": "sell-early-milk", "competing_writer": "count-early-race" },
+    "count-commits-before-sale": { "first_writer": "count-early-race", "competing_writer": "sell-early-milk" }
+  },
+  "replays": {
+    "milk-receipt-replay": { "command": "receive-new-milk", "retry_clock": "follow-up-time", "conflicting_command": "receive-milk-changed-key-payload" }
+  },
+  "faults": {
+    "rice-second-layer-failure": { "command": "sell-undated-rice", "stage": "after_second_layer_update" },
+    "count-decision-write-failure": { "command": "owner-approve-short", "clock": "decision-time", "stage": "after_adjustment_before_count_update" }
+  },
+  "scenarios": {
+    "FAC-001": [
+      "baseline-inventory", "owner-morgan", "morgan-login", "staff-casey", "casey-login",
+      "dairy-category", "pantry-category", "north-market-supplier", "riverside-supplier", "whole-milk", "long-grain-rice",
+      "verified-end-policy", "older-delivery-time", "newer-delivery-time", "posting-time",
+      "receive-early-milk", "receive-late-milk", "receive-expired-milk", "receive-older-rice", "receive-newer-rice",
+      "receive-new-milk", "receive-milk-without-expiry", "damage-early-milk", "waste-expired-milk", "oversized-damage",
+      "competing-removal-first", "competing-removal-second", "overlapping-removals"
+    ],
+    "FAC-002": [
+      "baseline-inventory", "owner-morgan", "staff-casey", "casey-login",
+      "dairy-category", "pantry-category", "north-market-supplier", "riverside-supplier", "whole-milk", "long-grain-rice",
+      "verified-end-policy", "unverified-end-policy", "end-policy-verified-after-block", "verified-start-policy",
+      "policy-verification-time", "new-york-printed-date-start",
+      "older-delivery-time", "newer-delivery-time", "posting-time", "follow-up-time",
+      "receive-early-milk", "receive-late-milk", "receive-expired-milk", "receive-older-rice", "receive-newer-rice",
+      "count-early-three", "pending-short-count", "sell-early-milk", "sell-late-milk", "sell-short-milk", "sell-expired-milk", "sell-undated-rice"
+    ],
+    "FAC-003": [
+      "baseline-inventory", "owner-morgan", "staff-casey", "casey-login",
+      "dairy-category", "pantry-category", "north-market-supplier", "riverside-supplier", "whole-milk", "long-grain-rice",
+      "verified-end-policy", "older-delivery-time", "newer-delivery-time", "posting-time",
+      "receive-early-milk", "receive-late-milk", "receive-expired-milk", "receive-older-rice", "receive-newer-rice",
+      "count-early-three", "pending-short-count", "count-early-race", "replenish-early-milk", "replenish-late-milk",
+      "sell-early-milk", "sell-late-milk", "damage-early-milk", "damage-late-milk", "opening-early-milk", "opening-late-milk",
+      "sale-commits-before-count", "count-commits-before-sale"
+    ],
+    "FAC-004": [
+      "baseline-inventory", "owner-morgan", "morgan-login", "staff-casey", "casey-login", "staff-riley", "riley-login",
+      "dairy-category", "pantry-category", "north-market-supplier", "riverside-supplier", "whole-milk", "long-grain-rice",
+      "verified-end-policy", "older-delivery-time", "newer-delivery-time", "posting-time", "decision-time", "follow-up-time",
+      "receive-early-milk", "receive-late-milk", "receive-expired-milk", "receive-older-rice", "receive-newer-rice",
+      "riley-is-backup", "backup-revoked", "count-early-three", "count-early-five", "pending-short-count", "pending-matching-count",
+      "owner-approve-short", "owner-approve-short-again", "backup-approve-short", "backup-approve-short-again", "owner-approve-matching",
+      "backup-reject-short", "staff-approve-short", "revoked-backup-approve-short", "sell-early-milk"
+    ],
+    "FAC-005": [
+      "baseline-inventory", "owner-morgan", "morgan-login", "staff-casey", "casey-login",
+      "dairy-category", "pantry-category", "north-market-supplier", "riverside-supplier", "whole-milk", "long-grain-rice",
+      "verified-end-policy", "older-delivery-time", "newer-delivery-time", "posting-time", "decision-time", "follow-up-time",
+      "receive-early-milk", "receive-late-milk", "receive-expired-milk", "receive-older-rice", "receive-newer-rice",
+      "receive-new-milk", "receive-milk-changed-key-payload", "milk-receipt-replay", "sell-undated-rice", "rice-second-layer-failure",
+      "count-early-three", "pending-short-count", "owner-approve-short", "count-decision-write-failure"
+    ]
+  }
+}
