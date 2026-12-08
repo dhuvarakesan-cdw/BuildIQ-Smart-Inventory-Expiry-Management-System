@@ -122,10 +122,23 @@ class ProductDetail(ProductPicker):
     purchase_price: Decimal
     selling_price: Decimal
     preferred_supplier_id: int | None
+    category_name: str
+    preferred_supplier_name: str | None
 
 
 ProductView = ProductDetail | ProductPicker
 HISTORY_LOCKED_FIELDS = ("sku", "unit", "expiry_tracked")
+_OWNER_PRODUCT_QUERY = """
+    SELECT product.*, category.name AS category_name,
+           supplier.name AS preferred_supplier_name
+    FROM product
+    JOIN category ON category.id = product.category_id
+    LEFT JOIN supplier ON supplier.id = product.preferred_supplier_id
+"""
+_PICKER_PRODUCT_QUERY = """
+    SELECT id, sku, name, category_id, unit, expiry_tracked, active
+    FROM product
+"""
 
 
 def _field_error(
@@ -142,12 +155,8 @@ def _project(row: Row, *, owner: bool) -> ProductView:
 
 
 def _product(conn: Connection, id: int, *, owner: bool) -> Row:
-    statement = (
-        "SELECT * FROM product WHERE id = ?" if owner else
-        "SELECT id, sku, name, category_id, unit, expiry_tracked, active "
-        "FROM product WHERE id = ?"
-    )
-    row = conn.execute(statement, (id,)).fetchone()
+    selection = _OWNER_PRODUCT_QUERY if owner else _PICKER_PRODUCT_QUERY
+    row = conn.execute(selection + "WHERE product.id = ?", (id,)).fetchone()
     if row is None:
         raise HTTPException(status_code=404)
     return row
@@ -235,16 +244,13 @@ def list_products(
     """Search SKU and name, optionally filtering by category and status."""
     owner = current.user.role == "owner"
     term = q.strip().casefold()
-    selection = (
-        "SELECT * " if owner else
-        "SELECT id, sku, name, category_id, unit, expiry_tracked, active "
-    )
+    selection = _OWNER_PRODUCT_QUERY if owner else _PICKER_PRODUCT_QUERY
     filters = (
-        "FROM product WHERE (instr(sku_key, :term) > 0 "
-        "OR instr(name_key, :term) > 0) "
-        "AND (:category IS NULL OR category_id = :category) "
-        "AND (:active IS NULL OR active = :active) "
-        "ORDER BY name_key, id"
+        "WHERE (instr(product.sku_key, :term) > 0 "
+        "OR instr(product.name_key, :term) > 0) "
+        "AND (:category IS NULL OR product.category_id = :category) "
+        "AND (:active IS NULL OR product.active = :active) "
+        "ORDER BY product.name_key, product.id"
     )
     with read_snapshot(auth.database) as conn:
         rows = conn.execute(
@@ -277,10 +283,12 @@ def add_product(
             "VALUES (:sku, :sku_key, :name, :name_key, :category_id, "
             ":description, :unit, :min_stock, :purchase_price, "
             ":selling_price, "
-            ":expiry_tracked, :active, :preferred_supplier_id) RETURNING *",
+            ":expiry_tracked, :active, :preferred_supplier_id) RETURNING id",
             _stored_values(payload),
         ).fetchone()
-        return ProductDetail.model_validate(dict(row))
+        return ProductDetail.model_validate(dict(
+            _product(conn, row["id"], owner=True),
+        ))
 
 
 @router.patch("/products/{id}", response_model=ProductDetail)
@@ -295,22 +303,23 @@ def patch_product(
         updates = payload.model_dump(exclude_unset=True)
         _check_history_lock(conn, existing, updates)
         current = ProductDetail.model_validate(dict(existing)).model_dump(
-            exclude={"id"},
+            exclude={"id", "category_name", "preferred_supplier_name"},
         )
         merged = ProductWrite.model_validate(current | updates)
         _validate_product(conn, merged, id)
-        row = conn.execute(
+        conn.execute(
             "UPDATE product SET sku = :sku, sku_key = :sku_key, name = :name, "
             "name_key = :name_key, category_id = :category_id, "
             "description = :description, unit = :unit, "
             "min_stock = :min_stock, purchase_price = :purchase_price, "
             "selling_price = :selling_price, "
             "expiry_tracked = :expiry_tracked, active = :active, "
-            "preferred_supplier_id = :preferred_supplier_id WHERE id = :id "
-            "RETURNING *",
+            "preferred_supplier_id = :preferred_supplier_id WHERE id = :id",
             _stored_values(merged) | {"id": id},
-        ).fetchone()
-        return ProductDetail.model_validate(dict(row))
+        )
+        return ProductDetail.model_validate(dict(
+            _product(conn, id, owner=True),
+        ))
 
 
 def _save_category(

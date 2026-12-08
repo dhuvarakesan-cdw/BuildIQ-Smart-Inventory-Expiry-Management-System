@@ -31,6 +31,10 @@ from domain.expiry import (
 MovementType = Literal[
     "opening", "receipt", "sale", "damage", "waste", "removal",
 ]
+SaleBlocker = Literal[
+    "COUNT_LOCKED", "EXPIRED_BATCH", "INSUFFICIENT_STOCK",
+    "POLICY_UNVERIFIED", "INACTIVE_PRODUCT",
+]
 Response = dict[str, str | int | None]
 _ADDITIONS = {"opening", "receipt"}
 _REMOVALS = {"sale", "damage", "waste", "removal"}
@@ -40,9 +44,14 @@ _FIFO_BATCH_SIZE = 64
 class StockError(ValueError):
     """Reject a stock command with a machine-readable domain reason."""
 
-    def __init__(self, code: str, message: str) -> None:
+    def __init__(
+        self, code: str, message: str, *, scope: Response | None = None,
+        details: Response | None = None,
+    ) -> None:
         super().__init__(message)
         self.code = code
+        self.scope = scope
+        self.details = details
 
 
 @dataclass(frozen=True)
@@ -81,9 +90,26 @@ class ScopeAvailability:
     locked: bool
     expired: bool
     policy_verified: bool
+    sku: str
+    product_name: str
+    unit: str
+    active: bool
+    batch_code: str | None
+    count_id: int | None
+    blockers: tuple[SaleBlocker, ...]
 
 
-def _canonical_scope(scope: StockScope) -> Response:
+@dataclass(frozen=True)
+class AvailabilitySnapshot:
+    """Report stock scopes and the sale gate, even without stock scopes."""
+
+    policy_verified: bool
+    scopes: tuple[ScopeAvailability, ...]
+
+
+def _canonical_scope(
+    scope: StockScope, *, receipt: bool = False,
+) -> Response:
     code = scope.batch_code
     printed_date = scope.printed_expiry_date
     expiry_text = None
@@ -95,9 +121,11 @@ def _canonical_scope(scope: StockScope) -> Response:
         raise StockError("invalid_scope", "Expected a printed expiry date.")
     if printed_date is not None:
         expiry_text = printed_date.isoformat()
-    if scope.batch_id is not None and (code or printed_date is not None):
+    if scope.batch_id is not None and not receipt and code is not None:
         raise StockError("invalid_scope", "Batch ID and details cannot mix.")
     if (code is None) != (printed_date is None):
+        raise StockError("invalid_scope", "Batch code and expiry required.")
+    if receipt and scope.batch_id is not None and code is None:
         raise StockError("invalid_scope", "Batch code and expiry required.")
     return {
         "product_id": scope.product_id,
@@ -206,6 +234,11 @@ def _resolve_scope(
             ).fetchone()
     if row is None:
         raise StockError("batch_not_found", "Batch does not belong to SKU.")
+    if batch_id is not None and code is not None and (
+        row["normalized_batch_code"] != code
+        or row["printed_expiry_date"] != printed
+    ):
+        raise StockError("batch_conflict", "Batch code or expiry mismatch.")
     return row
 
 
@@ -224,6 +257,24 @@ def _printed_date(scope: Row) -> date | None:
 
 def _batch_id(scope: Row) -> int | None:
     return scope["id"] if scope["normalized_batch_code"] is not None else None
+
+
+def _scope_details(scope: Row) -> Response:
+    return {
+        "product_id": scope["product_id"], "batch_id": _batch_id(scope),
+        "batch_code": scope["normalized_batch_code"],
+        "expiry_date": scope["printed_expiry_date"],
+    }
+
+
+def _count_locked(scope: Row, count_id: int) -> StockError:
+    return StockError(
+        "count_locked", "Scope has a pending physical count.",
+        scope=_scope_details(scope), details={
+            "count_id": count_id,
+            "hint": "Ask the owner or designated backup to review the count.",
+        },
+    )
 
 
 def _consume(
@@ -266,17 +317,29 @@ def _write_movement(
     supplier_id: int | None = None, source_ref: str | None = None,
     count_id: int | None = None,
 ) -> Response:
-    if _pending_count(conn, scope["id"]) != count_id:
-        raise StockError("count_locked", "Scope has a pending physical count.")
+    pending = _pending_count(conn, scope["id"])
+    if pending is not None and pending != count_id:
+        raise _count_locked(scope, pending)
+    if pending != count_id:
+        raise RuntimeError("Count adjustment requires its pending lock.")
     if movement_type == "sale":
         policy = current_policy(conn)
         if not policy.verified:
             raise StockError("policy_unverified", "Unverified expiry policy.")
         if is_expired(policy, _printed_date(scope), now):
-            raise StockError("expired_batch", "Expired stock cannot be sold.")
+            raise StockError(
+                "expired_batch", "Expired stock cannot be sold.",
+                scope=_scope_details(scope),
+            )
     balance = scope["balance"] + delta
     if balance < 0:
-        raise StockError("insufficient_stock", "Not enough stock in scope.")
+        raise StockError(
+            "insufficient_stock", "Not enough stock in scope.",
+            scope=_scope_details(scope), details={
+                "available_quantity": decimal_string(scope["balance"]),
+                "requested_quantity": decimal_string(-delta),
+            },
+        )
     if balance > MAX_SCALED:
         raise StockError("balance_limit", "Stock exceeds the balance limit.")
     movement_id = uuid4().hex
@@ -315,7 +378,9 @@ def post_in_transaction(
     conn: Connection, command: PostCommand, *, clock: Clock = utc_now,
 ) -> Response:
     """Post an opening row or movement in the caller's immediate write."""
-    scope_key = _canonical_scope(command.scope)
+    scope_key = _canonical_scope(
+        command.scope, receipt=command.type == "receipt",
+    )
     delta = scaled(command.quantity_delta, signed=True)
     unit_cost = (
         None if command.unit_cost is None else scaled(command.unit_cost)
@@ -334,6 +399,8 @@ def post_in_transaction(
         product = _stock_product(conn, command.scope.product_id)
         if not product["active"] and (addition or command.type == "sale"):
             raise StockError("inactive_product", "Product is inactive.")
+        if not addition and scope_key["batch_code"] is not None:
+            raise StockError("batch_required", "Select a batch by ID.")
         scope = _resolve_scope(
             conn, product, scope_key, allow_new_batch=addition,
         )
@@ -347,11 +414,12 @@ def post_in_transaction(
             )
             if addition else None
         )
-        return _write_movement(
+        movement = _write_movement(
             conn, scope, command.type, delta, basis, command.actor_id,
             server_time(clock), supplier_id=command.supplier_id,
             source_ref=command.source_ref,
         )
+        return movement | {"balance": decimal_string(scope["balance"] + delta)}
 
     payload = scope_key | {
         "type": command.type, "delta": delta, "unit_cost": unit_cost,
@@ -384,8 +452,9 @@ def submit_count(
             row = _resolve_scope(
                 conn, product, scope_key, allow_new_batch=False,
             )
-            if _pending_count(conn, row["id"]) is not None:
-                raise StockError("count_locked", "A count is already pending.")
+            pending = _pending_count(conn, row["id"])
+            if pending is not None:
+                raise _count_locked(row, pending)
             recorded = row["balance"]
             submitted_at = server_time(clock).isoformat()
             count_id = conn.execute(
@@ -469,28 +538,73 @@ def scope_availability(
     conn: Connection, product_id: int, *, clock: Clock = utc_now,
 ) -> tuple[ScopeAvailability, ...]:
     """Read scope quantities and eligibility in the caller's snapshot."""
+    snapshot = read_stock_availability(
+        conn, product_id, clock=clock, include_empty=False,
+    )
+    if snapshot is None:
+        return ()
+    return tuple(sorted(snapshot.scopes, key=lambda scope: (
+        scope.printed_expiry_date or date.min, scope.batch_id or 0,
+    )))
+
+
+def read_stock_availability(
+    conn: Connection, product_id: int | None = None, *, clock: Clock = utc_now,
+    include_empty: bool = True,
+) -> AvailabilitySnapshot | None:
+    """Read labeled stock in FEFO order, or None for an unknown product."""
     if not conn.in_transaction:
         raise RuntimeError("Availability needs a read or write transaction.")
-    policy = current_policy(conn)
-    now = server_time(clock)
     scopes = conn.execute(
-        """SELECT scope.*, pending.id IS NOT NULL AS locked
-           FROM stock_scope AS scope
+        """SELECT product.id AS product_id, product.sku, product.unit,
+                  product.name AS product_name, product.active,
+                  CASE WHEN product.expiry_tracked THEN scope.id END
+                      AS batch_id,
+                  scope.normalized_batch_code AS batch_code,
+                  scope.printed_expiry_date,
+                  COALESCE(scope.balance, 0) AS balance, pending.id AS count_id
+           FROM product
+           LEFT JOIN stock_scope AS scope ON scope.product_id = product.id
            LEFT JOIN stock_count AS pending
              ON pending.scope_id = scope.id AND pending.decision IS NULL
-           WHERE scope.product_id = ?
-           ORDER BY scope.printed_expiry_date, scope.id""", (product_id,),
-    )
+           WHERE (:product_id IS NULL OR product.id = :product_id)
+             AND (scope.id IS NOT NULL
+                  OR (:include_empty AND NOT product.expiry_tracked))
+           ORDER BY product.sku_key, scope.printed_expiry_date,
+                    batch_code, batch_id""",
+        {"product_id": product_id, "include_empty": include_empty},
+    ).fetchall()
+    if not scopes and product_id is not None and conn.execute(
+        "SELECT 1 FROM product WHERE id = ?", (product_id,),
+    ).fetchone() is None:
+        return None
+    policy = current_policy(conn)
+    now = server_time(clock)
     result = []
     for scope in scopes:
         printed = _printed_date(scope)
         expired = is_expired(policy, printed, now)
-        locked = bool(scope["locked"])
+        locked = scope["count_id"] is not None
         on_hand = decimal_string(scope["balance"])
+        blockers: list[SaleBlocker] = []
+        if locked:
+            blockers.append("COUNT_LOCKED")
+        if expired:
+            blockers.append("EXPIRED_BATCH")
+        if not scope["balance"]:
+            blockers.append("INSUFFICIENT_STOCK")
+        if not policy.verified:
+            blockers.append("POLICY_UNVERIFIED")
+        if not scope["active"]:
+            blockers.append("INACTIVE_PRODUCT")
         result.append(ScopeAvailability(
-            product_id=product_id, batch_id=_batch_id(scope),
+            product_id=scope["product_id"], batch_id=scope["batch_id"],
             printed_expiry_date=printed, on_hand=on_hand,
             physically_available="0" if locked or expired else on_hand,
             locked=locked, expired=expired, policy_verified=policy.verified,
+            sku=scope["sku"], product_name=scope["product_name"],
+            unit=scope["unit"], active=bool(scope["active"]),
+            batch_code=scope["batch_code"], count_id=scope["count_id"],
+            blockers=tuple(blockers),
         ))
-    return tuple(result)
+    return AvailabilitySnapshot(policy.verified, tuple(result))

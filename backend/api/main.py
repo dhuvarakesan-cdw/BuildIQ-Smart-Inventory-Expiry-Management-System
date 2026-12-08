@@ -14,7 +14,9 @@ from starlette.concurrency import run_in_threadpool
 
 from api.auth import router as auth_router
 from api.catalog import router as catalog_router
+from api.counts import router as counts_router
 from api.errors import ErrorBody, handle_unexpected, install_error_handlers
+from api.movements import router as movements_router
 from api.ops import freshness_router
 from api.suppliers import router as suppliers_router
 from api.users import router as users_router
@@ -71,6 +73,8 @@ def create_app(settings: Settings) -> FastAPI:
     application.include_router(catalog_router)
     application.include_router(suppliers_router)
     application.include_router(users_router)
+    application.include_router(movements_router)
+    application.include_router(counts_router)
     application.state.auth_allow_http_origin = (
         settings.environment == "development"
     )
