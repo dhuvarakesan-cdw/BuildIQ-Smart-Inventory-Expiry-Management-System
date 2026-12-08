@@ -3,9 +3,13 @@
 import sqlite3
 from collections.abc import Iterator
 from contextlib import closing, contextmanager
+from contextvars import ContextVar
 from pathlib import Path
 
 BUSY_TIMEOUT_SECONDS = 1.0
+_active_writers: ContextVar[tuple[sqlite3.Connection, ...]] = ContextVar(
+    "active_writers", default=(),
+)
 
 
 class DatabaseBusyError(RuntimeError):
@@ -54,7 +58,19 @@ def write_transaction(database: Path) -> Iterator[sqlite3.Connection]:
     with _translate_contention(), closing(connect(database)) as connection:
         with connection:
             connection.execute("BEGIN IMMEDIATE")
-            yield connection
+            token = _active_writers.set((*_active_writers.get(), connection))
+            try:
+                yield connection
+            finally:
+                _active_writers.reset(token)
+
+
+def require_write_transaction(connection: sqlite3.Connection) -> None:
+    """Reject connections outside a managed immediate transaction."""
+    if connection not in _active_writers.get():
+        raise RuntimeError("Use the database write_transaction helper.")
+    if not connection.in_transaction:
+        raise RuntimeError("The managed write transaction is inactive.")
 
 
 @contextmanager

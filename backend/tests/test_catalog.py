@@ -89,8 +89,8 @@ async def catalog(tmp_path: Path) -> AsyncIterator[CatalogScenario]:
             "category_id": category.json()["id"],
             "preferred_supplier_id": supplier.json()["id"],
             "description": "Owner catalog notes", "expiry_tracked": True,
-            "min_stock": "1.5", "purchase_price": "12.3456789012345678",
-            "selling_price": "18.25",
+            "min_stock": "1.5", "purchase_price": "12.345",
+            "selling_price": "18.2534567890123456",
         })
         _status(product, 201)
         yield CatalogScenario(
@@ -137,8 +137,10 @@ async def test_catalog_edits_preserve_identity(
     ), 200)
     saved = await catalog.owner.get(product_url)
     _status(saved, 200)
-    if saved.json() != product | edits or product["purchase_price"] != (
-        "12.3456789012345678"
+    if saved.json() != product | edits or (
+        product["purchase_price"], product["selling_price"],
+    ) != (
+        "12.345", "18.2534567890123456",
     ):
         pytest.fail("Editing must preserve the links and exact stored cost.")
     purchases = await catalog.owner.get(f"{supplier_url}/purchases")
