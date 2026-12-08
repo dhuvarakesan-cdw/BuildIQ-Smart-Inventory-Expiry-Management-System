@@ -169,7 +169,9 @@ def backup(
                 archive = work / "snapshot.zip"
                 with ZipFile(archive, "w") as bundle:
                     bundle.write(snapshot, DATABASE_MEMBER)
-                    bundle.writestr(MANIFEST_MEMBER, manifest.model_dump_json())
+                    bundle.writestr(
+                        MANIFEST_MEMBER, manifest.model_dump_json(),
+                    )
                 stage = "encrypt"
                 artifact_name = f"{created_at:%Y%m%dT%H%M%SZ}-{run_id}.age"
                 artifact = work / artifact_name

@@ -1,0 +1,241 @@
+{
+  "viewports": {
+    "mobile-portrait": { "width": 375, "height": 812, "colorScheme": "light" },
+    "tablet-portrait": { "width": 768, "height": 1024, "colorScheme": "light" },
+    "desktop": { "width": 1280, "height": 900, "colorScheme": "light" }
+  },
+  "previewStates": {
+    "unconnected-stock": { "rows": [] },
+    "short-search": { "query": "T" }
+  },
+  "httpExchanges": {
+    "preview-health": {
+      "method": "GET",
+      "path": "/api/health",
+      "status": 200,
+      "body": { "status": "ok" }
+    },
+    "preview-api-unavailable": {
+      "method": "GET",
+      "path": "/api/health",
+      "status": 503,
+      "body": {
+        "code": "temporarily_unavailable",
+        "message": "Temporarily unavailable. Try again."
+      }
+    },
+    "https-liveness": {
+      "method": "GET",
+      "path": "/health/live",
+      "status": 200,
+      "body": { "status": "ok" }
+    },
+    "no-freshness-history": {
+      "method": "GET",
+      "path": "/api/v1/ops/freshness",
+      "status": 200,
+      "body": {
+        "last_alert_evaluation_at": null,
+        "last_confirmed_backup_at": null,
+        "last_confirmed_snapshot_at": null
+      }
+    },
+    "freshness-evaluation-stopped": {
+      "method": "GET",
+      "path": "/api/v1/ops/freshness",
+      "status": 200,
+      "body": {
+        "last_alert_evaluation_at": "2026-11-02T13:45:00Z",
+        "last_confirmed_backup_at": "2026-11-02T13:56:00Z",
+        "last_confirmed_snapshot_at": "2026-11-02T13:50:00Z"
+      }
+    },
+    "freshness-delivery-failed": {
+      "method": "GET",
+      "path": "/api/v1/ops/freshness",
+      "status": 200,
+      "body": {
+        "last_alert_evaluation_at": "2026-11-02T14:59:00Z",
+        "last_confirmed_backup_at": "2026-11-02T14:00:00Z",
+        "last_confirmed_snapshot_at": "2026-11-02T13:55:00Z"
+      }
+    },
+    "freshness-old-snapshot": {
+      "method": "GET",
+      "path": "/api/v1/ops/freshness",
+      "status": 200,
+      "body": {
+        "last_alert_evaluation_at": "2026-11-02T15:59:00Z",
+        "last_confirmed_backup_at": "2026-11-02T15:55:00Z",
+        "last_confirmed_snapshot_at": "2026-11-02T15:10:00Z"
+      }
+    }
+  },
+  "restoreDrills": {
+    "clean-host-restore": {
+      "cleanHost": true,
+      "encryptedSnapshot": true,
+      "keyCustody": "separate from the off-site archive and application host",
+      "product": "Breakfast tea",
+      "onHandInSnapshot": 12,
+      "onHandAtFailure": 14,
+      "oldSessionIssuedAt": "2026-11-02T08:35:00Z",
+      "lastRecoveredWriteAt": "2026-11-02T08:38:00Z",
+      "snapshotCreatedAt": "2026-11-02T08:40:00Z",
+      "deliveryConfirmedAt": "2026-11-02T08:47:00Z",
+      "lastCommittedWriteAt": "2026-11-02T09:05:00Z",
+      "simulatedFailureAt": "2026-11-02T09:20:00Z",
+      "separateKeyRetrievedAt": "2026-11-02T09:35:00Z",
+      "sessionsInvalidatedAt": "2026-11-02T12:15:00Z",
+      "verifiedUsableAt": "2026-11-02T12:30:00Z",
+      "oldSessionRenewalExpiresAt": "2026-11-03T08:35:00Z",
+      "maxRecoveryPointMinutes": 60,
+      "maxRecoveryTimeMinutes": 240
+    }
+  },
+  "sessionDrills": {
+    "unexpired-restored-session": {
+      "protectedView": "Inventory overview",
+      "sessionIssuedAt": "2026-11-03T12:00:00Z",
+      "snapshotCreatedAt": "2026-11-03T12:01:00Z",
+      "accessExpiresAt": "2026-11-03T12:05:00Z",
+      "renewalExpiresAt": "2026-11-04T12:00:00Z",
+      "accessBeforeInvalidationAt": "2026-11-03T12:02:00Z",
+      "sessionsInvalidatedAt": "2026-11-03T12:03:00Z",
+      "accessAfterInvalidationAt": "2026-11-03T12:03:15Z",
+      "renewalAfterInvalidationAt": "2026-11-03T12:03:30Z"
+    }
+  },
+  "monitorDrills": {
+    "host-downtime": {
+      "simulatedFailureAt": "2026-11-02T12:01:00Z",
+      "pollAt": "2026-11-02T12:05:00Z",
+      "notificationReceivedAt": "2026-11-02T12:06:00Z",
+      "ownerAcknowledgedAt": "2026-11-02T12:09:00Z",
+      "expectedAlerts": ["https_liveness_failed", "authenticated_freshness_unavailable"]
+    },
+    "stopped-evaluations": {
+      "pollAt": "2026-11-02T14:00:00Z",
+      "freshnessExchange": "freshness-evaluation-stopped",
+      "notificationReceivedAt": "2026-11-02T14:01:00Z",
+      "ownerAcknowledgedAt": "2026-11-02T14:04:00Z",
+      "expectedAlerts": ["alert_evaluation_stale"]
+    },
+    "failed-transfer": {
+      "pollAt": "2026-11-02T15:00:00Z",
+      "attemptedSnapshotCreatedAt": "2026-11-02T14:40:00Z",
+      "simulatedFailureAt": "2026-11-02T14:50:00Z",
+      "freshnessExchange": "freshness-delivery-failed",
+      "notificationReceivedAt": "2026-11-02T15:01:00Z",
+      "ownerAcknowledgedAt": "2026-11-02T15:04:00Z",
+      "expectedAlerts": ["backup_delivery_stale", "backup_snapshot_stale"]
+    },
+    "recent-delivery-old-snapshot": {
+      "pollAt": "2026-11-02T16:00:00Z",
+      "freshnessExchange": "freshness-old-snapshot",
+      "notificationReceivedAt": "2026-11-02T16:01:00Z",
+      "ownerAcknowledgedAt": "2026-11-02T16:04:00Z",
+      "expectedAlerts": ["backup_snapshot_stale"]
+    }
+  },
+  "upgradeDrills": {
+    "incompatible-migration": {
+      "compatibleRelease": "rehearsal-compatible-1",
+      "candidateRelease": "rehearsal-incompatible-2",
+      "priorSchemaRevision": "20261208_baseline",
+      "product": "Breakfast tea",
+      "onHandBeforeUpgrade": 12,
+      "attemptedWriteQuantity": 2,
+      "candidateMigration": {
+        "rehearsalTable": "rehearsal_stock_balance",
+        "quantityColumnBefore": "on_hand",
+        "quantityColumnAfter": "available_quantity"
+      },
+      "compatibilityProbe": {
+        "operation": "Read quantity on hand for Breakfast tea",
+        "requiredQuantityColumn": "on_hand"
+      },
+      "writesFrozenAt": "2026-11-03T08:00:00Z",
+      "scheduledWritersStoppedAt": "2026-11-03T08:01:00Z",
+      "blockedWriteAttemptAt": "2026-11-03T08:02:00Z",
+      "snapshotCreatedAt": "2026-11-03T08:05:00Z",
+      "deliveryConfirmedAt": "2026-11-03T08:11:00Z",
+      "backupVerifiedAt": "2026-11-03T08:15:00Z",
+      "migrationStartedAt": "2026-11-03T08:20:00Z",
+      "compatibilityFailedAt": "2026-11-03T08:25:00Z",
+      "rollbackVerifiedAt": "2026-11-03T09:00:00Z",
+      "writesReopenedAt": "2026-11-03T09:05:00Z"
+    }
+  },
+  "releaseEvidence": {
+    "clean-candidate-evidence": {
+      "release": "rehearsal-release-3",
+      "builds": { "frontend": "pass", "backend": "pass" },
+      "lint": { "frontend": "pass", "backend": "pass" },
+      "types": { "frontend": "pass" },
+      "invariantTests": "pass",
+      "sbom": { "version": "1", "covers": ["application dependencies", "runtime images"] },
+      "scannedAt": "2026-11-04T10:00:00Z",
+      "scans": { "dependencies": [], "images": [] }
+    }
+  },
+  "scanFindings": {
+    "open-high-dependency-finding": { "scan": "dependencies", "severity": "High", "resolved": false },
+    "open-critical-image-finding": { "scan": "images", "severity": "Critical", "resolved": false }
+  },
+  "kpiProtocols": {
+    "comparable-counts": {
+      "recordedAt": "2026-11-05T09:00:00Z",
+      "baselineSampleAt": "2026-11-04T08:00:00Z",
+      "baseline": {
+        "trackedSkusCounted": 50,
+        "discrepantTrackedSkus": 5,
+        "activeStaffMinutes": 120
+      },
+      "targets": { "maxDiscrepancyPercent": 6, "maxActiveStaffMinutes": 90 },
+      "samplingRule": "Count all batches of the same 50 tracked SKUs in the same stock areas before opening; count a SKU once if any counted batch differs.",
+      "timingRule": "Sum active counting and reconciliation minutes across staff from first count through reconciliation; pause for approval waiting time.",
+      "otherExpansionGatesPassed": true
+    }
+  },
+  "kpiSamples": {
+    "both-targets-pass": {
+      "sampleAt": "2026-11-12T08:00:00Z",
+      "trackedSkusCounted": 50,
+      "discrepantTrackedSkus": 3,
+      "activeStaffMinutes": 90,
+      "expectedDecision": "approve"
+    },
+    "only-discrepancy-passes": {
+      "sampleAt": "2026-11-12T08:00:00Z",
+      "trackedSkusCounted": 50,
+      "discrepantTrackedSkus": 2,
+      "activeStaffMinutes": 95,
+      "expectedDecision": "withhold"
+    },
+    "only-effort-passes": {
+      "sampleAt": "2026-11-12T08:00:00Z",
+      "trackedSkusCounted": 50,
+      "discrepantTrackedSkus": 4,
+      "activeStaffMinutes": 85,
+      "expectedDecision": "withhold"
+    }
+  },
+  "scenarios": {
+    "FAC-001": [
+      "preview-health", "preview-api-unavailable", "mobile-portrait", "tablet-portrait",
+      "desktop", "unconnected-stock", "short-search"
+    ],
+    "FAC-002": [
+      "clean-host-restore", "unexpired-restored-session", "https-liveness",
+      "no-freshness-history", "host-downtime",
+      "stopped-evaluations", "freshness-evaluation-stopped", "failed-transfer",
+      "freshness-delivery-failed", "recent-delivery-old-snapshot", "freshness-old-snapshot"
+    ],
+    "FAC-003": [
+      "incompatible-migration", "clean-candidate-evidence", "open-high-dependency-finding",
+      "open-critical-image-finding", "comparable-counts", "both-targets-pass",
+      "only-discrepancy-passes", "only-effort-passes"
+    ]
+  }
+}
