@@ -18,6 +18,7 @@ from api.auth import Auth, CurrentUser
 from api.errors import ApiError, ErrorBody
 from db.connection import read_snapshot, write_transaction
 from domain.auth import PermissionDenied, SessionView
+from domain.costs import InvalidAmount, scaled
 
 router = APIRouter(prefix="/api/v1", tags=["Catalog"])
 Nonblank = Annotated[
@@ -185,6 +186,15 @@ def _stored_values(data: ProductWrite) -> dict[str, str | int | None]:
     }
 
 
+def _validate_purchase_price(price: Decimal) -> None:
+    try:
+        scaled(price)
+    except InvalidAmount as error:
+        raise _field_error(
+            422, "invalid_input", "purchase_price", str(error),
+        ) from error
+
+
 def _check_history_lock(
     conn: Connection, existing: Row, updates: dict[str, object],
 ) -> None:
@@ -193,8 +203,10 @@ def _check_history_lock(
         if field in updates and updates[field] != existing[field]
     ]
     if changed and conn.execute(
-        "SELECT 1 FROM product_history_lock WHERE product_id = ?",
-        (existing["id"],),
+        "SELECT 1 FROM product_history_lock WHERE product_id = :product_id "
+        "UNION ALL SELECT 1 FROM stock_product_history_lock "
+        "WHERE product_id = :product_id LIMIT 1",
+        {"product_id": existing["id"]},
     ).fetchone():
         message = "This field cannot change after inventory history exists."
         raise ApiError(409, ErrorBody(
@@ -255,6 +267,7 @@ def add_product(
     payload: ProductWrite, _owner: CatalogOwner, auth: Auth,
 ) -> ProductDetail:
     """Link a new product to an existing category and optional supplier."""
+    _validate_purchase_price(payload.purchase_price)
     with write_transaction(auth.database) as conn:
         _validate_product(conn, payload)
         row = conn.execute(
@@ -275,6 +288,8 @@ def patch_product(
     id: RecordId, payload: ProductEdit, _owner: CatalogOwner, auth: Auth,
 ) -> ProductDetail:
     """Edit in place, including deactivation without deleting history."""
+    if payload.purchase_price is not None:
+        _validate_purchase_price(payload.purchase_price)
     with write_transaction(auth.database) as conn:
         existing = _product(conn, id, owner=True)
         updates = payload.model_dump(exclude_unset=True)
