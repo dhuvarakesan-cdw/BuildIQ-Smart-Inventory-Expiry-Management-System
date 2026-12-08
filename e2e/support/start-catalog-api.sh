@@ -1,15 +1,9 @@
 set -eu
 
-runtime_dir="$(cd ../e2e && pwd)/.tmp/catalog"
-venv="$runtime_dir/venv"
-mkdir -p "$runtime_dir"
-if [ ! -x "$venv/bin/uvicorn" ]; then
-  python3 -m venv "$venv"
-  "$venv/bin/python" -m pip install -r requirements.txt
-fi
+source ../e2e/support/install-backend.sh
+mkdir -p "$runtime_dir/catalog"
 
-export PYTHONDONTWRITEBYTECODE=1
 export INVENTORY_ENVIRONMENT=rehearsal
-export INVENTORY_DATABASE_ROOT="$runtime_dir/db"
+export INVENTORY_DATABASE_ROOT="$runtime_dir/catalog/db"
 export PYTHONPATH="$PWD:$(cd ../e2e/support && pwd)"
 exec "$venv/bin/python" -m uvicorn catalog_app:app --host 127.0.0.1 --port 8001

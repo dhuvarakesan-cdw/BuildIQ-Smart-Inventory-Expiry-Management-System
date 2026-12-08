@@ -1,12 +1,6 @@
 set -eu
 
-runtime_dir="$(cd ../e2e && pwd)/.tmp"
-venv="$runtime_dir/foundation-venv"
-mkdir -p "$runtime_dir"
-if [ ! -x "$venv/bin/uvicorn" ]; then
-  python3 -m venv "$venv"
-  "$venv/bin/python" -m pip install -r requirements.txt
-fi
+source ../e2e/support/install-backend.sh
 
 export INVENTORY_ENVIRONMENT=rehearsal
 export INVENTORY_DATABASE_ROOT="$(mktemp -d "$runtime_dir/foundation-db.XXXXXXXX")"

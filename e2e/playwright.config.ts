@@ -51,5 +51,21 @@ export default defineConfig({
       reuseExistingServer: false,
       timeout: 180000,
     },
+    {
+      command: 'bash ../e2e/support/start-stock-api.sh',
+      cwd: resolve(__dirname, '../backend'),
+      url: 'http://127.0.0.1:8002/health/live',
+      reuseExistingServer: false,
+      timeout: 180000,
+    },
+    {
+      command: 'bash ../e2e/support/start-catalog-preview.sh',
+      cwd: resolve(__dirname, '../frontend'),
+      env: { E2E_PREVIEW_NAME: 'stock', E2E_PREVIEW_PORT: '4175', E2E_API_URL: 'http://127.0.0.1:8002' },
+      url: 'https://127.0.0.1:4175',
+      ignoreHTTPSErrors: true,
+      reuseExistingServer: false,
+      timeout: 180000,
+    },
   ],
 });
