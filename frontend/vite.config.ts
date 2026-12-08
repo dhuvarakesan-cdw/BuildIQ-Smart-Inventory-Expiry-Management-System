@@ -9,7 +9,7 @@ export default defineConfig(({ mode }) => {
     plugins: [react()],
     server: {
       proxy: {
-        '/api/': apiTarget,
+        '/api/': { target: apiTarget, changeOrigin: false },
         '/health/live': apiTarget,
       },
     },

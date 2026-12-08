@@ -249,7 +249,15 @@ p { margin: 0; }
 
 .section-heading .eyebrow { margin-block-end: 4px; }
 .section-heading .muted { margin-block-start: 4px; font-size: 0.875rem; }
-.active-filter { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin: 0 0 12px; overflow-wrap: anywhere; }
+.account-menu, .record-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.account-menu { overflow-wrap: anywhere; }
+.record-filters { display: flex; flex-wrap: wrap; align-items: end; gap: 12px; }
+.record-filters > :first-child { flex: 1 1 14rem; }
+.record-list { display: grid; gap: 8px; margin-block: 12px; padding-inline-start: 1.5rem; }
+.record-details { display: grid; gap: 12px; margin-block: 12px; }
+.record-details dt { font-weight: 600; }
+.record-details dd { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.preview-panel + .table-panel { margin-block-start: 16px; }
 
 .button, .icon-button {
   display: inline-flex;
@@ -339,7 +347,7 @@ p { margin: 0; }
 .form-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; margin-block: 18px; }
 .form-field { display: grid; align-content: start; gap: 5px; min-inline-size: 0; }
 .form-field--wide { grid-column: 1 / -1; }
-.form-field label { font-size: 0.87rem; font-weight: 600; }
+.form-field label, label.form-field { font-size: 0.87rem; font-weight: 600; }
 .form-field :is(input, select, textarea) {
   inline-size: 100%;
   min-block-size: 42px;
