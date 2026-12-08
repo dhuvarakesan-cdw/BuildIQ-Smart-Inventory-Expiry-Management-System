@@ -48,18 +48,29 @@ def _respond(
     status_code: int,
     body: ErrorBody | None = None,
     headers: dict[str, str] | None = None,
+    *,
+    request_id: str | None = None,
 ) -> JSONResponse:
     if body is None:
         code, message = _ERROR_MESSAGES.get(
             status_code,
             ("request_failed", "The request could not be completed."),
         )
-        body = ErrorBody(code=code, message=message)
+        body = ErrorBody(code=code, message=message, request_id=request_id)
     return JSONResponse(
         status_code=status_code,
         content=body.model_dump(mode="json", exclude_none=True),
         headers=headers,
     )
+
+
+async def handle_unexpected(
+    request: Request, _error: Exception,
+) -> JSONResponse:
+    """Return the shared sanitized 500 response and its correlation ID."""
+    request_id = getattr(request.state, "request_id", None)
+    headers = {"X-Request-ID": request_id} if request_id else None
+    return _respond(500, headers=headers, request_id=request_id)
 
 
 def install_error_handlers(app: FastAPI) -> None:
@@ -101,8 +112,4 @@ def install_error_handlers(app: FastAPI) -> None:
     ) -> JSONResponse:
         return _respond(503, headers={"Retry-After": "1"})
 
-    @app.exception_handler(Exception)
-    async def handle_unexpected(
-        _request: Request, _error: Exception,
-    ) -> JSONResponse:
-        return _respond(500)
+    app.add_exception_handler(Exception, handle_unexpected)
