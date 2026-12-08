@@ -7,10 +7,18 @@ import SessionProvider, { useSession } from './features/access/SessionProvider';
 import SignIn from './features/access/SignIn';
 import Users from './features/access/Users';
 import Catalog from './features/catalog/Catalog';
+import Counts from './features/stock/Counts';
+import Movements from './features/stock/Movements';
+import { readWasteScope } from './features/stock/api';
 import Suppliers from './features/suppliers/Suppliers';
 import { useResource } from './features/WorkspaceControls';
 import Workspace, { Icon } from './layout/Workspace';
 import type { WorkspaceGroup } from './layout/Workspace';
+
+const stockLinks = [
+  { path: '/movements', label: 'Stock movements', icon: 'layers' },
+  { path: '/counts', label: 'Physical counts', icon: 'chart' },
+] as const;
 
 const staffNavigation = [{
   label: 'Inventory',
@@ -18,6 +26,7 @@ const staffNavigation = [{
     { path: '/', label: 'Overview', icon: 'grid' },
     { path: '/products', label: 'Product picker', icon: 'box' },
     { path: '/batches', label: 'Stock batches', icon: 'layers' },
+    ...stockLinks,
   ],
 }] as const satisfies readonly WorkspaceGroup[];
 
@@ -27,6 +36,7 @@ const ownerNavigation = [{
     { path: '/', label: 'Overview', icon: 'grid' },
     { path: '/catalog', label: 'Catalog', icon: 'box' },
     { path: '/batches', label: 'Stock batches', icon: 'layers' },
+    ...stockLinks,
   ],
 }, {
   label: 'Management',
@@ -53,15 +63,16 @@ function subscribePath(onChange: () => void) {
   };
 }
 
-function getPath() {
-  return window.location.pathname.replace(/\/+$/, '') || '/';
+function getLocation() {
+  const path = window.location.pathname.replace(/\/+$/, '') || '/';
+  return `${path}${window.location.search}`;
 }
 
 function navigate(path: string, { replace = false, returnTo }: {
   replace?: boolean;
   returnTo?: string;
 } = {}) {
-  if (getPath() !== path) {
+  if (getLocation() !== path) {
     if (replace) {
       window.history.replaceState({ returnTo }, '', path);
     } else {
@@ -176,7 +187,9 @@ function ProductPicker() {
 }
 
 function RoutedWorkspace() {
-  const path = useSyncExternalStore(subscribePath, getPath);
+  const location = useSyncExternalStore(subscribePath, getLocation);
+  const queryIndex = location.indexOf('?');
+  const path = queryIndex === -1 ? location : location.slice(0, queryIndex);
   const { state, retry } = useSession();
   const signedIn = state.status === 'signed-in';
   const owner = signedIn && state.session.user.role === 'owner';
@@ -184,17 +197,17 @@ function RoutedWorkspace() {
 
   useEffect(() => {
     if (state.status === 'signed-out' && path !== '/sign-in') {
-      navigate('/sign-in', { replace: true, returnTo: path });
+      navigate('/sign-in', { replace: true, returnTo: location });
     } else if (signedIn && path === '/sign-in') {
       const returnTo: unknown = window.history.state?.returnTo;
       const groups: readonly WorkspaceGroup[] = owner ? ownerNavigation : staffNavigation;
       const canReturn = typeof returnTo === 'string'
-        && groups.some(({ links }) => links.some((link) => link.path === returnTo));
+        && groups.some(({ links }) => links.some((link) => link.path === returnTo.split('?')[0]));
       navigate(canReturn ? returnTo : '/', { replace: true });
     } else if (owner && path === '/products') {
       navigate('/catalog', { replace: true });
     }
-  }, [owner, path, signedIn, state.status]);
+  }, [location, owner, path, signedIn, state.status]);
 
   const groups: readonly WorkspaceGroup[] = navigation;
   const group = groups.find(({ links }) => links.some((link) => link.path === path));
@@ -229,6 +242,11 @@ function RoutedWorkspace() {
         {owner && (overview || path === '/system') && <ConnectionStatus />}
         {signedIn && !owner && path === '/products' && <ProductPicker />}
         {signedIn && path === '/batches' && <Notice>Stock batch tracking is not connected yet.</Notice>}
+        {signedIn && path === '/movements' && (
+          <Movements key={location}
+            wasteScope={readWasteScope(queryIndex === -1 ? '' : location.slice(queryIndex))} />
+        )}
+        {signedIn && path === '/counts' && <Counts />}
         {owner && path === '/reports' && <Notice>Inventory reporting is not connected yet.</Notice>}
         {signedIn && !page && path !== '/sign-in' && !(owner && path === '/products') && (
           <Notice>{ownerPage ? 'This page is only available to the owner.' : 'This page does not exist.'}</Notice>
