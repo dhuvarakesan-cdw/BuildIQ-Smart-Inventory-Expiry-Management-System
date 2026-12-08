@@ -1,0 +1,65 @@
+x-backend: &backend
+  image: ${BACKEND_IMAGE:?Set BACKEND_IMAGE}
+  environment:
+    INVENTORY_ENVIRONMENT: ${INVENTORY_ENVIRONMENT:?Select an environment}
+    INVENTORY_DATABASE_ROOT: /data
+    INVENTORY_RELEASE: ${INVENTORY_RELEASE:?Set the immutable release ID}
+  volumes:
+    - inventory:/data
+  read_only: true
+  security_opt: [no-new-privileges:true]
+  cap_drop: [ALL]
+
+x-backup-work: &backup-work
+  - /work:rw,noexec,nosuid,nodev,mode=1777,size=${BACKUP_TMPFS_SIZE:-512m}
+
+x-logs: &logs
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "5"
+
+services:
+  edge:
+    image: ${EDGE_IMAGE:?Set EDGE_IMAGE}
+    restart: unless-stopped
+    ports:
+      - "443:8443"
+    volumes:
+      - ./ops/edge.conf:/etc/nginx/conf.d/default.conf:ro
+      - ${TLS_DIR:?Set TLS_DIR}:/run/tls:ro
+    depends_on:
+      - api
+    logging: *logs
+
+  api:
+    <<: *backend
+    restart: unless-stopped
+    secrets:
+      - ops_token
+    logging: *logs
+
+  backup:
+    <<: *backend
+    profiles: [maintenance]
+    command: [timeout, --kill-after=15s, 15m, python, -m, ops.backup]
+    tmpfs: *backup-work
+    volumes:
+      - inventory:/data
+      - ${BACKUP_CONFIG_DIR:?Set BACKUP_CONFIG_DIR}:/run/backup:ro
+    logging: *logs
+
+  restore:
+    <<: *backend
+    profiles: [maintenance]
+    network_mode: none
+    command: [python, -m, ops.restore, --help]
+    tmpfs: *backup-work
+    logging: *logs
+
+secrets:
+  ops_token:
+    file: ${OPS_TOKEN_FILE:?Set OPS_TOKEN_FILE}
+
+volumes:
+  inventory:

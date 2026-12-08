@@ -1,0 +1,11 @@
+**
+!backend/
+!backend/pyproject.toml
+!backend/api/
+!backend/api/*.py
+!backend/db/
+!backend/db/migrations/
+!backend/db/migrations/versions/
+!backend/db/**/*.py
+!backend/ops/
+!backend/ops/*.py

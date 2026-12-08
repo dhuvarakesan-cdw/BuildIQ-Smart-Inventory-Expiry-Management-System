@@ -33,6 +33,10 @@ backend/data/
 .env.*
 !.env.example
 secrets/
+*.age
+*.age.partial
+*.pem
+*.key
 
 # OS and editor files
 .DS_Store
