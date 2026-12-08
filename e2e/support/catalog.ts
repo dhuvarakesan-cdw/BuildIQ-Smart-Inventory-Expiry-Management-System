@@ -36,7 +36,7 @@ function selected<Section extends Group>(criterion: Criterion, section: Section)
 
 export function database(operation: 'reset' | 'transfer' | 'snapshot', payload: unknown = null) {
   const backend = resolve(__dirname, '../../backend');
-  const output = execFileSync(resolve(__dirname, '../.tmp/catalog/venv/bin/python'), [
+  const output = execFileSync(resolve(__dirname, '../.tmp/foundation-venv/bin/python'), [
     resolve(__dirname, 'catalog-db.py'), operation,
   ], {
     input: JSON.stringify(payload), encoding: 'utf8', cwd: backend,
